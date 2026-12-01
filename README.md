@@ -41,13 +41,6 @@
    .\mvnw.cmd javafx:run
    ```
 
-4. Optionally, package and run the **JAR (Java Archive)**. A JAR bundles compiled Java code and resources into one file. This project's JAR also includes the JavaFX libraries for the build platform.
-
-   ```powershell
-   .\mvnw.cmd clean package
-   java -jar target/snake-javafx.jar
-   ```
-
 ---
 
 ## 3. Implemented and Working Properly
