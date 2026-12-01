@@ -242,3 +242,19 @@
 17. **Blocks could still spawn after the obstacle placement cap was reached.**
     - **Cause:** Placement stopped at 5% of the board, but the pickup factory still checked against a 25% limit.
     - **Fix:** Used the same 5% cap for placement and eligibility. At the cap, a block roll produces a diamond.
+
+---
+
+## 10. Design Patterns
+
+- **Factory** — When the controller requests a replacement pickup, `PickupFactory` uses the current game mode’s weights to choose which type to create. The controller works with the common `Pickup` type. [PickupFactory](src/main/java/com/comp2042/model/pickup/PickupFactory.java)
+- **Observer** — JavaFX notifies `LeaderboardController` when the player selects a different game mode. The controller refreshes the rankings and statistics for that mode. [LeaderboardController](src/main/java/com/comp2042/controller/LeaderboardController.java)
+- **Repository** — `LeaderboardService` uses `LeaderboardRepository` to load and save scores. The XML implementation handles the file, while the service calculates rankings and statistics. [LeaderboardRepository](src/main/java/com/comp2042/service/leaderboard/LeaderboardRepository.java)
+
+---
+
+## 11. Music Credits
+
+- **Afternoon Coffee** by Aventure. [Free To Use](https://freetouse.com/music/aventure/afternoon-coffee)
+- **Sunset** by Aventure. [Free To Use](https://freetouse.com/music/aventure/sunset)
+- **Puzzling** by Ruskerdax, released under CC0. [OpenGameArt](https://opengameart.org/content/puzzling)
