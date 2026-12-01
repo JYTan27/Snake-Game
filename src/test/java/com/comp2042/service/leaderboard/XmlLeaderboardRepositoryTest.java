@@ -62,6 +62,7 @@ class XmlLeaderboardRepositoryTest {
         RunResult newRun = result(GameMode.CLASSIC.name());
 
         service.recordResult(newRun);
+        service.close();
 
         assertTrue(service.getWarning().isPresent());
         assertEquals(List.of(newRun), service.getTopRuns(GameMode.CLASSIC, 10));

@@ -19,6 +19,8 @@ public class Main extends Application {
     private static ViewManager viewManager;
     /** Sound service owned by this application instance and closed at shutdown. */
     private SoundService sounds;
+    /** Run history and its disk writer, closed after the active run is finalised. */
+    private LeaderboardService leaderboards;
     /** Soundtrack shared by the main menu and related screens. */
     private final BackgroundMusic backgroundMusic = new BackgroundMusic();
 
@@ -38,7 +40,7 @@ public class Main extends Application {
 
         sounds = new JavaFxSoundService();
         // Load the saved run history once and share it with every screen.
-        LeaderboardService leaderboards = new LeaderboardService(new XmlLeaderboardRepository(XmlLeaderboardRepository.defaultPath()));
+        leaderboards = new LeaderboardService(new XmlLeaderboardRepository(XmlLeaderboardRepository.defaultPath()));
         viewManager = new ViewManager(primaryStage, sounds, backgroundMusic, leaderboards);
         viewManager.initializeMainMenu();
     }
@@ -52,14 +54,11 @@ public class Main extends Application {
         launch(args);
     }
 
-    /** Stops the soundtrack, finalises any active run, and releases sound-effect resources. */
+    /** Finalises any active run, releases audio resources, and drains pending leaderboard saves. */
     @Override
     public void stop() {
-        backgroundMusic.close();
-        try {
+        try (LeaderboardService history = leaderboards; SoundService effects = sounds; BackgroundMusic music = backgroundMusic) {
             if (viewManager != null) viewManager.close();
-        } finally {
-            if (sounds != null) sounds.close();
         }
     }
 

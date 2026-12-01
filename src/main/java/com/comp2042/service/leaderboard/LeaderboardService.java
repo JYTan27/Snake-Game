@@ -11,9 +11,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-/** Owns run history and saves each new result. Use from a single thread. */
-public final class LeaderboardService {
+/**
+ * Keeps run history in memory and saves it on a background thread.
+ * Use this service from a single caller thread for recording, reading, and shutdown.
+ */
+public final class LeaderboardService implements AutoCloseable {
 
     /** Logger for persistence failures. */
     private static final System.Logger LOGGER = System.getLogger(LeaderboardService.class.getName());
@@ -21,10 +26,16 @@ public final class LeaderboardService {
     private final LeaderboardRepository repository;
     /** Results indexed by ID in recording order for deduplication and tie-breaking. */
     private final LinkedHashMap<UUID, RunResult> results = new LinkedHashMap<>();
+    /** Single background worker that saves history snapshots in recording order. */
+    private final ExecutorService writer = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "leaderboard-writer");
+        thread.setDaemon(true);
+        return thread;
+    });
     /** Whether saving is permitted after the initial read. */
     private boolean writesEnabled = true;
     /** Current storage warning, or null when there is no warning. */
-    private String warning;
+    private volatile String warning;
 
     /**
      * Loads saved results once. A read failure disables writes for this session.
@@ -46,24 +57,47 @@ public final class LeaderboardService {
     }
 
     /**
-     * Keeps each result ID once and attempts to save the full history.
+     * Records each result ID once. New results are immediately available in rankings
+     * and statistics. When writes are enabled, queues a full history snapshot.
      * After a failed save, the next new result retries with all in-memory runs.
      *
      * @param result the run result to record
      * @throws NullPointerException if {@code result} is null
+     * @throws IllegalStateException if the service is closed
      */
     public void recordResult(RunResult result) {
         Objects.requireNonNull(result);
+        if (writer.isShutdown()) throw new IllegalStateException("Leaderboard service is closed");
         if (results.putIfAbsent(result.id(), result) != null) return;
         if (!writesEnabled) return;
 
+        List<RunResult> snapshot = List.copyOf(results.values());
+        writer.execute(() -> saveSnapshot(snapshot));
+    }
+
+    /**
+     * Replaces the saved history on the background worker. A successful save clears
+     * the storage warning. A failed save logs the error and updates {@link #getWarning()}.
+     *
+     * @param snapshot the immutable list of results in recording order
+     */
+    private void saveSnapshot(List<RunResult> snapshot) {
         try {
-            repository.save(List.copyOf(results.values()));
+            repository.save(snapshot);
             warning = null;
         } catch (IOException exception) {
             warning = "Results could not be saved. They remain available for this session; a later save will retry.";
             LOGGER.log(System.Logger.Level.WARNING, warning, exception);
         }
+    }
+
+    /**
+     * Closes the writer and waits for queued saves during normal shutdown.
+     * Further calls to {@link #recordResult(RunResult)} are rejected.
+     */
+    @Override
+    public void close() {
+        writer.close();
     }
 
     /**

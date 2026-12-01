@@ -72,9 +72,10 @@ public class Snake {
 
     /**
      * Attempts one grid-cell move and appends the old head position to the body
-     * after successful movement. Blocked border or obstacle collisions mark the
-     * snake dead without changing its pose. Dead snakes and unknown directions
-     * do not move. Reverse-turn prevention is the caller's responsibility.
+     * when the head advances. Border and obstacle collisions leave the pose
+     * unchanged. Self-collision advances the head into the body and removes
+     * the old tail for a final step at the same length. Dead snakes and unknown
+     * directions do not move. Reverse-turn prevention is the caller's responsibility.
      * After a successful move that leaves the snake alive, call
      * {@link #atePickup(Pickup)} once to resolve tail removal or growth.
      *
@@ -85,60 +86,52 @@ public class Snake {
             return;
         }
 
-        // Save the previous head position so a successful move can extend the body behind it.
-        GridPoint previousHead = new GridPoint(head);
-        boolean moved = switch (dir) {
+        switch (dir) {
             case 'U' -> attemptMove(DIR_UP,    0, -1);
             case 'D' -> attemptMove(DIR_DOWN,  0,  1);
             case 'L' -> attemptMove(DIR_LEFT, -1,  0);
             case 'R' -> attemptMove(DIR_RIGHT, 1,  0);
-            default -> false;
-        };
-
-        if (!moved) {
-            return;
-        }
-
-        body.addLast(previousHead);
-
-        // The current tail cell is allowed because a non-growing move vacates it.
-        if (body.size() > 4 && hitSelf()) {
-            assert body.peekFirst() != null;
-            if (!body.peekFirst().equals(head)) {
-                dead = true;
+            default -> {
+                // Unknown directions leave the snake unchanged.
             }
         }
     }
 
     /**
      * Validates the destination before updating the head and direction.
-     * Checks obstacles after resolving any border wrap.
+     * Checks obstacles and body segments after resolving any border wrap.
      *
      * @param dirAngle the new head rotation in degrees
      * @param dx the horizontal displacement in grid cells
      * @param dy the vertical displacement in grid cells
-     * @return {@code true} if the head moved; {@code false} after a fatal blocked move
      */
-    private boolean attemptMove(int dirAngle, int dx, int dy) {
+    private void attemptMove(int dirAngle, int dx, int dy) {
         // Resolve the proposed destination before changing the snake's position.
         GridPoint target = new GridPoint(head.getX() + dx, head.getY() + dy);
 
         if (isOutOfBounds(target)) {
             if (!borderWrap) {
                 dead = true;
-                return false;
+                return;
             }
             target = wrapCoordinate(target);
         }
 
         if (obstacle.getObstacles().contains(target)) {
             dead = true;
-            return false;
+            return;
         }
 
+        // Pickups cannot spawn on the tail, so entering its cell is safe.
+        boolean selfCollision = !target.equals(body.peekFirst()) && body.contains(target);
+        body.addLast(new GridPoint(head));
         head.setLocation(target);
         snakeDir = dirAngle;
-        return true;
+        if (selfCollision) {
+            // A fatal step cannot collect a pickup, so advance the tail as well.
+            body.removeFirst();
+            dead = true;
+        }
     }
 
     /**

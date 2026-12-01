@@ -2,6 +2,7 @@ package com.comp2042.model;
 
 import com.comp2042.model.pickup.DiamondPickup;
 import com.comp2042.model.pickup.Pickup;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -70,16 +71,28 @@ class SnakeTest {
     }
 
     @Test
-    void growingSnakeDiesOnContactWithItsOwnBody() {
+    void selfCollisionAdvancesHeadAndTailWithoutGrowing() {
         Obstacle obstacles = new Obstacle(WIDTH, HEIGHT);
         Snake snake = new Snake(WIDTH, HEIGHT, false, obstacles);
         collectAt(snake, obstacles, 'L', 2, 2);
         collectAt(snake, obstacles, 'U', 2, 1);
         collectAt(snake, obstacles, 'R', 3, 1);
 
-        snake.move('D');
+        assertFatalSelfCollisionStep(snake, 'D', new GridPoint(3, 2), 180);
+    }
 
-        assertTrue(snake.getDead());
+    @Test
+    void selfCollisionAfterWrappingAdvancesHeadAndTailWithoutGrowing() {
+        Obstacle obstacles = new Obstacle(WIDTH, HEIGHT);
+        Snake snake = new Snake(WIDTH, HEIGHT, true, obstacles);
+        collectAt(snake, obstacles, 'L', 2, 2);
+        collectAt(snake, obstacles, 'L', 1, 2);
+        collectAt(snake, obstacles, 'L', 0, 2);
+        collectAt(snake, obstacles, 'U', 0, 1);
+        collectAt(snake, obstacles, 'L', 5, 1);
+        collectAt(snake, obstacles, 'D', 5, 2);
+
+        assertFatalSelfCollisionStep(snake, 'R', new GridPoint(0, 2), 90);
     }
 
     @Test
@@ -109,6 +122,21 @@ class SnakeTest {
         assertTrue(snake.getDead());
         assertEquals(head, snake.getHead());
         assertEquals(body, snake.getBody());
+        assertEquals(rotation, snake.getSnakeDir());
+    }
+
+    private static void assertFatalSelfCollisionStep(Snake snake, char direction, GridPoint impact, int rotation) {
+        List<GridPoint> expectedBody = new ArrayList<>(snake.getBody());
+        GridPoint departingTail = expectedBody.removeFirst();
+        expectedBody.add(snake.getHead());
+
+        snake.move(direction);
+
+        assertTrue(snake.getDead());
+        assertTrue(snake.hitSelf());
+        assertEquals(impact, snake.getHead());
+        assertEquals(expectedBody, snake.getBody());
+        assertFalse(snake.getBody().contains(departingTail));
         assertEquals(rotation, snake.getSnakeDir());
     }
 

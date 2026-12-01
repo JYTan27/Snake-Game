@@ -7,6 +7,7 @@ import com.comp2042.model.pickup.Pickup;
 import com.comp2042.model.pickup.DiamondPickup;
 import com.comp2042.model.pickup.PickupFactory;
 import com.comp2042.model.Game;
+import com.comp2042.model.GridPoint;
 import com.comp2042.model.Obstacle;
 import com.comp2042.model.Snake;
 import com.comp2042.view.GameView;
@@ -48,8 +49,6 @@ public class GameController implements AutoCloseable {
     private final LeaderboardService leaderboards;
     /** Timer and result state for the current attempt, replaced on restart. */
     private RunSession runSession;
-    /** Length at the last settled board state, excluding a fatal move's temporary segment. */
-    private int settledSnakeLength;
     /** Board obstacles cleared on reset. */
     private Obstacle obstacle;
     /** Navigation callback invoked after stopping gameplay and sound. */
@@ -93,7 +92,6 @@ public class GameController implements AutoCloseable {
         this.sounds = java.util.Objects.requireNonNull(sounds);
         this.leaderboards = java.util.Objects.requireNonNull(leaderboards);
         this.runSession = new RunSession(game.getMode());
-        this.settledSnakeLength = snake.getBody().size() + 1;
 
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
@@ -110,14 +108,13 @@ public class GameController implements AutoCloseable {
         }
 
         // Consume next buffered turn at the start of this logic tick
+        GridPoint turnCell = null;
         if (!inputQueue.isEmpty()) {
             lastKey = key;
             key = inputQueue.pollFirst();
-            // Record the corner at the old head cell before movement changes its position.
-            gameView.turnDir(snake, lastKey, key);
+            turnCell = snake.getHead();
         }
 
-        settledSnakeLength = snake.getBody().size() + 1;
         if (key.equals(KeyCode.LEFT)) {
             snake.move('L');
         } else if (key.equals(KeyCode.RIGHT)) {
@@ -128,6 +125,10 @@ public class GameController implements AutoCloseable {
             snake.move('D');
         }
 
+        if (turnCell != null && !turnCell.equals(snake.getHead())) {
+            gameView.turnDir(turnCell, lastKey, key);
+        }
+
         if (snake.getDead()) {
             // A fatal move must not resolve pickup growth or trigger collection audio.
             finishDeath();
@@ -135,7 +136,6 @@ public class GameController implements AutoCloseable {
         }
 
         if (snake.atePickup(pickup)) {
-            settledSnakeLength = snake.getBody().size() + 1;
             collectPickup();
             spawnPickup();
             if (pickup == null) {
@@ -144,7 +144,6 @@ public class GameController implements AutoCloseable {
             }
         }
 
-        settledSnakeLength = snake.getBody().size() + 1;
         gameView.drawGrid(pickup, snake, obstacle, gameView.gc);
 
         gameView.gameWon();
@@ -266,7 +265,6 @@ public class GameController implements AutoCloseable {
         snake = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
         pickup  = new DiamondPickup(game.getWidth(), game.getHeight(), snake, obstacle);
         runSession = new RunSession(game.getMode());
-        settledSnakeLength = snake.getBody().size() + 1;
 
         animation.setRate(game.getSpeed());
         key = KeyCode.LEFT;
@@ -334,7 +332,8 @@ public class GameController implements AutoCloseable {
      * @param outcome the reason the run ended
      */
     private void recordRun(RunOutcome outcome) {
-        runSession.finish(outcome, game.getDisplayScore(), settledSnakeLength).ifPresent(leaderboards::recordResult);
+        runSession.finish(outcome, game.getDisplayScore(), snake.getBody().size() + 1)
+                .ifPresent(leaderboards::recordResult);
     }
 
     /** Stops gameplay and records a started, unfinished run as abandoned. */

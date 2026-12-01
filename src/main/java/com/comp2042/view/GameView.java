@@ -218,7 +218,7 @@ public class GameView {
     }
 
     /**
-     * Draws the head rotated to the snake's last successful direction, using
+     * Draws the head rotated to the direction of its last step, using
      * the dead-head sprite after a fatal collision.
      *
      * @param snake the snake supplying the head position, image, and rotation
@@ -284,28 +284,30 @@ public class GameView {
     }
 
     /**
-     * Records a corner rotation at the head's current cell before the next move.
+     * Records a corner rotation at the previous head cell after the head advances.
      * Direction pairs without a recognised perpendicular turn clear that cell's entry.
      *
-     * @param snake the snake whose current head position identifies the turn cell
+     * @param turnCell the cell where the snake turned
      * @param lastKey the direction before the turn, expressed as an arrow key
      * @param currentKey the direction after the turn, expressed as an arrow key
      */
-    public void turnDir(Snake snake, KeyCode lastKey, KeyCode currentKey) {
+    public void turnDir(GridPoint turnCell, KeyCode lastKey, KeyCode currentKey) {
+        int x = turnCell.getX();
+        int y = turnCell.getY();
         if ((lastKey == KeyCode.LEFT  && currentKey == KeyCode.UP)   ||
             (lastKey == KeyCode.DOWN  && currentKey == KeyCode.RIGHT)) {
-            turnArray[snake.getHead().getX()][snake.getHead().getY()] = 2;
+            turnArray[x][y] = 2;
         } else if ((lastKey == KeyCode.LEFT  && currentKey == KeyCode.DOWN) ||
                    (lastKey == KeyCode.UP    && currentKey == KeyCode.RIGHT)) {
-            turnArray[snake.getHead().getX()][snake.getHead().getY()] = 3;
+            turnArray[x][y] = 3;
         } else if ((lastKey == KeyCode.RIGHT && currentKey == KeyCode.UP)   ||
                    (lastKey == KeyCode.DOWN  && currentKey == KeyCode.LEFT)) {
-            turnArray[snake.getHead().getX()][snake.getHead().getY()] = 1;
+            turnArray[x][y] = 1;
         } else if ((lastKey == KeyCode.UP    && currentKey == KeyCode.LEFT)  ||
                    (lastKey == KeyCode.RIGHT && currentKey == KeyCode.DOWN)) {
-            turnArray[snake.getHead().getX()][snake.getHead().getY()] = 4;
+            turnArray[x][y] = 4;
         } else {
-            turnArray[snake.getHead().getX()][snake.getHead().getY()] = 0;
+            turnArray[x][y] = 0;
         }
     }
 

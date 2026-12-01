@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,6 +34,7 @@ class LeaderboardServiceTest {
                 service.getStatistics(GameMode.CLASSIC));
         assertEquals(new ModeStatistics(0, 0, 0, 0, 0, 0.0, 0),
                 service.getStatistics(GameMode.WRAPAROUND));
+        service.close();
     }
 
     @Test
@@ -44,6 +47,7 @@ class LeaderboardServiceTest {
 
         service.recordResult(first);
         service.recordResult(duplicate);
+        service.close();
 
         assertEquals(List.of(first), service.getTopRuns(GameMode.CLASSIC, 10));
         assertEquals(List.of(first), history.saved);
@@ -51,21 +55,30 @@ class LeaderboardServiceTest {
     }
 
     @Test
-    void retriesWithTheFullHistoryWhenTheNextResultIsRecordedAfterASaveFailure() {
+    void retriesWithTheFullHistoryWhenTheNextResultIsRecordedAfterASaveFailure() throws InterruptedException {
         RunResult saved = result(GameMode.OBSTACLES, 4, RunOutcome.LOSS, 100, 10);
         MemoryRepository history = new MemoryRepository(List.of(saved));
         history.failNextSave = true;
+        CountDownLatch retryStarted = new CountDownLatch(1);
+        CountDownLatch releaseRetry = new CountDownLatch(1);
+        history.retryStarted = retryStarted;
+        history.releaseRetry = releaseRetry;
         LeaderboardService service = new LeaderboardService(history);
         RunResult failedSave = result(GameMode.CLASSIC, 10, RunOutcome.ABANDONED, 200, 20);
         RunResult next = result(GameMode.CLASSIC, 20, RunOutcome.WIN, 300, 30);
 
-        service.recordResult(failedSave);
+        try {
+            service.recordResult(failedSave);
+            service.recordResult(next);
 
-        assertTrue(service.getWarning().isPresent());
-        assertEquals(List.of(saved), history.saved);
-        assertEquals(List.of(failedSave), service.getTopRuns(GameMode.CLASSIC, 10));
-
-        service.recordResult(next);
+            assertTrue(retryStarted.await(5, TimeUnit.SECONDS));
+            assertTrue(service.getWarning().isPresent());
+            assertEquals(List.of(saved), history.saved);
+            assertEquals(List.of(next, failedSave), service.getTopRuns(GameMode.CLASSIC, 10));
+        } finally {
+            releaseRetry.countDown();
+            service.close();
+        }
 
         assertEquals(List.of(saved, failedSave, next), history.saved);
         assertEquals(2, history.saveAttempts);
@@ -81,6 +94,8 @@ class LeaderboardServiceTest {
         private List<RunResult> saved;
         private int saveAttempts;
         private boolean failNextSave;
+        private CountDownLatch retryStarted;
+        private CountDownLatch releaseRetry;
 
         private MemoryRepository(List<RunResult> saved) {
             this.saved = saved;
@@ -97,6 +112,15 @@ class LeaderboardServiceTest {
             if (failNextSave) {
                 failNextSave = false;
                 throw new IOException("Simulated write failure");
+            }
+            if (retryStarted != null) {
+                retryStarted.countDown();
+                try {
+                    if (!releaseRetry.await(5, TimeUnit.SECONDS)) throw new IOException("Retry was not released");
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Retry was interrupted", exception);
+                }
             }
             saved = List.copyOf(results);
         }
