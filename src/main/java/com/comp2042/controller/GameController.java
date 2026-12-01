@@ -25,7 +25,7 @@ import javafx.util.Duration;
 
 /**
  * Coordinates keyboard input, timed movement, model updates, rendering, and audio
- * for one game screen. Uses internal arrow-key directions translated from WASD.
+ * for one game screen. WASD and the arrow keys share the same movement directions.
  * Starts or resumes on movement input and stops on pause, reset, death, victory,
  * or menu return. Event handling and animation callbacks run on the JavaFX application thread.
  */
@@ -153,28 +153,27 @@ public class GameController implements AutoCloseable {
     }));
 
     /**
-     * Handles WASD movement/start/resume, P to pause, Tab to restart, and Escape
-     * to return to the menu. Movement is disabled after
-     * death or victory; other shortcuts remain available. Pause/resume sounds
-     * occur only when entering or leaving a player-requested pause.
+     * Uses WASD and arrow keys to start, steer, or resume the snake. P pauses,
+     * Tab restarts, and Escape returns to the menu. Movement is disabled after
+     * death or victory. Pause and resume sounds accompany a player-requested pause.
      *
      * @param event the key-pressed event from the game screen
      */
     public void handle(KeyEvent event) {
-        // Keep the original key for shortcuts and translate WASD into a movement direction.
+        // Keep the original key for shortcuts and map both key sets to the same directions.
         KeyCode code = event.getCode();
         KeyCode direction = switch (code) {
-            case W -> KeyCode.UP;
-            case A -> KeyCode.LEFT;
-            case S -> KeyCode.DOWN;
-            case D -> KeyCode.RIGHT;
+            case W, UP -> KeyCode.UP;
+            case A, LEFT -> KeyCode.LEFT;
+            case S, DOWN -> KeyCode.DOWN;
+            case D, RIGHT -> KeyCode.RIGHT;
             default -> null;
         };
 
         if (direction != null && !game.gameWon() && !snake.getDead()) {
             runSession.startOrResume();
             if (pausedByPlayer) {
-                pausedByPlayer = false;
+                setPausedByPlayer(false);
                 sounds.play(SoundEffect.UNPAUSE);
             }
             animation.play();
@@ -192,7 +191,7 @@ public class GameController implements AutoCloseable {
         if (code.equals(KeyCode.P) && animation.getStatus() == Animation.Status.RUNNING) {
             runSession.pause();
             animation.stop();
-            pausedByPlayer = true;
+            setPausedByPlayer(true);
             sounds.play(SoundEffect.PAUSE);
         }
 
@@ -204,6 +203,16 @@ public class GameController implements AutoCloseable {
             close();
             onReturnToMenu.run();
         }
+    }
+
+    /**
+     * Keeps the pause banner in sync with the player-requested pause state.
+     *
+     * @param paused whether the player has paused the current run
+     */
+    private void setPausedByPlayer(boolean paused) {
+        pausedByPlayer = paused;
+        gameView.pauseBanner.setVisible(paused);
     }
 
     /**
@@ -224,7 +233,7 @@ public class GameController implements AutoCloseable {
     /**
      * Ensures an input key is a valid perpendicular turn relative to the reference direction.
      * Prevents reversing into own body and duplicate keys.
-     * The caller supplies arrow-key directions produced by the WASD mapping.
+     * The caller supplies the mapped movement directions.
      *
      * @param newKey the proposed internal direction
      * @param referenceKey the current direction or last queued direction
@@ -245,7 +254,7 @@ public class GameController implements AutoCloseable {
      */
     private void reset() {
         recordRun(RunOutcome.ABANDONED);
-        pausedByPlayer = false;
+        setPausedByPlayer(false);
         sounds.stopAll();
         animation.jumpTo(Duration.ZERO);
         animation.stop();
@@ -291,7 +300,7 @@ public class GameController implements AutoCloseable {
     private void finishGame() {
         if (game.gameWon()) return;
         recordRun(RunOutcome.WIN);
-        pausedByPlayer = false;
+        setPausedByPlayer(false);
         game.markWon();
         animation.stop();
         inputQueue.clear();
@@ -309,7 +318,7 @@ public class GameController implements AutoCloseable {
      */
     private void finishDeath() {
         recordRun(RunOutcome.LOSS);
-        pausedByPlayer = false;
+        setPausedByPlayer(false);
         animation.stop();
         inputQueue.clear();
         gameView.drawGrid(pickup, snake, obstacle, gameView.gc);
@@ -332,7 +341,7 @@ public class GameController implements AutoCloseable {
     @Override
     public void close() {
         recordRun(RunOutcome.ABANDONED);
-        pausedByPlayer = false;
+        setPausedByPlayer(false);
         animation.stop();
         inputQueue.clear();
         sounds.stopAll();

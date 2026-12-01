@@ -110,7 +110,7 @@ public class MainMenuController {
         GameController controller = new GameController(snake, pickup, game, gameView, obstacle,
                 viewManager.getSoundService(), viewManager.getLeaderboardService(), viewManager::showMainMenu);
 
-        // Stack the board canvas with the score and end-of-run messages.
+        // Stack the board canvas with the score and game status messages.
         StackPane gamePane = new StackPane();
         gameView.initialize(snake, pickup);
         gamePane.setPrefSize(gameView.gridCanvas.getWidth(), gameView.gridCanvas.getHeight());
@@ -118,11 +118,13 @@ public class MainMenuController {
         gamePane.setMinSize(StackPane.USE_PREF_SIZE, StackPane.USE_PREF_SIZE);
         gamePane.setFocusTraversable(true);
         gamePane.setOnKeyPressed(controller::handle);
-        gamePane.getChildren().addAll(gameView.gridCanvas, gameView.gameOverLabel, gameView.gameWonLabel, gameView.scoreLabel);
+        gamePane.getChildren().addAll(gameView.gridCanvas, gameView.gameOverLabel, gameView.gameWonLabel,
+                gameView.scoreLabel, gameView.pauseBanner);
         gamePane.setPadding(new Insets(20));
         StackPane.setAlignment(gameView.gameOverLabel, Pos.TOP_CENTER);
         StackPane.setAlignment(gameView.gameWonLabel, Pos.TOP_CENTER);
         StackPane.setAlignment(gameView.scoreLabel, Pos.BOTTOM_CENTER);
+        StackPane.setAlignment(gameView.pauseBanner, Pos.CENTER);
         viewManager.showGameScreen(gamePane, controller::close, controller::updateFullscreenLayout);
     }
 

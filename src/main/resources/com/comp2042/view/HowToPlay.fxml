@@ -45,8 +45,8 @@
                                         <ColumnConstraints percentWidth="74.0" />
                                     </columnConstraints>
                                     <children>
-                                        <Label text="W A S D" GridPane.rowIndex="0" />
-                                        <Label text="Up / Left / Down / Right; start/resume" wrapText="true" minWidth="0.0" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+                                        <Label text="WASD or arrows" wrapText="true" minWidth="0.0" maxWidth="Infinity" GridPane.rowIndex="0" />
+                                        <Label text="Move up, left, down, or right. Start or resume play." wrapText="true" minWidth="0.0" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="0" />
                                         <Label text="P" GridPane.rowIndex="1" />
                                         <Label text="Pause" wrapText="true" minWidth="0.0" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                         <Label text="Tab" GridPane.rowIndex="2" />

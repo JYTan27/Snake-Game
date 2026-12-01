@@ -19,11 +19,12 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
+import javafx.scene.layout.Region;
 import javafx.scene.text.Font;
 import javafx.stage.Screen;
 
 /**
- * Renders the board, snake, pickups, obstacles, score, and end-game messages.
+ * Renders the board, snake, pickups, obstacles, score, and game status messages.
  * Maintains sprite turn history and scales the canvas for fullscreen display.
  * Call {@link #initialize(Snake, Pickup)} before using methods that draw
  * on the canvas or update labels. UI updates must run on the JavaFX application thread.
@@ -46,6 +47,8 @@ public class GameView {
     public Label gameWonLabel;
     /** Label displaying the current points total. */
     public Label scoreLabel;
+    /** Overlay shown during a player-requested pause. */
+    public Label pauseBanner;
 
     /** Game state and board dimensions used for rendering. */
     private final Game game;
@@ -123,6 +126,16 @@ public class GameView {
         scoreLabel.getStylesheets().add(css);
         scoreLabel.setFont(new Font("Arial", 20));
         scoreLabel.setVisible(true);
+
+        pauseBanner = new Label("PAUSED\nPress WASD or an arrow key to resume");
+        pauseBanner.setId("pauseBanner");
+        pauseBanner.getStylesheets().add(css);
+        pauseBanner.setWrapText(true);
+        pauseBanner.setMaxWidth(320);
+        pauseBanner.setMaxHeight(Region.USE_PREF_SIZE);
+        pauseBanner.setMouseTransparent(true);
+        pauseBanner.setVisible(false);
+        pauseBanner.managedProperty().bind(pauseBanner.visibleProperty());
     }
 
     /**

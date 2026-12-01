@@ -131,6 +131,16 @@
     -fx-font-size: 20;
 }
 
+#pauseBanner {
+    -fx-font-family: "SF Pixelate";
+    -fx-font-size: 16;
+    -fx-background-color: #33332e;
+    -fx-text-fill: white;
+    -fx-alignment: center;
+    -fx-text-alignment: center;
+    -fx-padding: 12 16;
+}
+
 .helpPage .label {
     -fx-font-size: 14;
     -fx-text-fill: #44443d;
